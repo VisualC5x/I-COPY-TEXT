@@ -32,6 +32,8 @@ float s_held = 0.f, s_hoverTimer = 0.f;
 CCTouch* s_touch = nullptr;
 CCNode* s_overlay = nullptr;
 CCScene* s_scene = nullptr;
+std::vector<CCRect> s_flash;
+float s_flashTime = 0.f, s_checkTimer = 0.f;
 
 bool enabled() {
     return Mod::get()->getSettingValue<bool>("enabled");
@@ -39,7 +41,17 @@ bool enabled() {
 
 bool inGameplay() {
     auto pl = PlayLayer::get();
-    return pl && !pl->m_isPaused;
+    if (pl) return !pl->m_isPaused && !pl->m_hasCompletedLevel;
+    auto editor = LevelEditorLayer::get();
+    return editor && editor->m_playbackMode == PlaybackMode::Playing;
+}
+
+bool option(char const* key) {
+    return Mod::get()->getSettingValue<bool>(key);
+}
+
+ccColor4F color(char const* key) {
+    return ccc4FFromccc4B(Mod::get()->getSettingValue<ccColor4B>(key));
 }
 
 CCRect toWorld(CCNode* node, CCRect const& r) {
@@ -130,13 +142,26 @@ void addText(CCNode* node) {
     s_texts.push_back(std::move(t));
 }
 
-void walk(CCNode* node) {
+void walk(CCNode* node, CCRect const* clip = nullptr) {
     if (!node || !node->isVisible() || node == s_overlay) return;
+    auto before = s_texts.size();
     addText(node);
+    if (clip && s_texts.size() > before) {
+        auto const& box = s_texts.back().box;
+        if (!clip->containsPoint(ccp(box.getMidX(), box.getMidY()))) s_texts.pop_back();
+    }
     auto children = node->getChildren();
     if (!children || typeinfo_cast<CCLabelBMFont*>(node)) return;
+    CCRect view;
+    if (typeinfo_cast<CCScrollLayerExt*>(node)) {
+        auto size = node->getContentSize();
+        if (size.width > 0.f && size.height > 0.f) {
+            view = toWorld(node, CCRect(0.f, 0.f, size.width, size.height));
+            clip = &view;
+        }
+    }
     for (unsigned int i = 0; i < children->count(); ++i)
-        walk(static_cast<CCNode*>(children->objectAtIndex(i)));
+        walk(static_cast<CCNode*>(children->objectAtIndex(i)), clip);
 }
 
 void collect() {
@@ -238,13 +263,42 @@ void clearSelection() {
     s_dirty = true;
 }
 
+// false when the selected text moved, changed or disappeared (scroll, closed popup)
+bool selectionStillValid() {
+    auto texts = s_texts;
+    auto flat = s_flat;
+    int anchor = s_anchor, focus = s_focus;
+    int a = std::min(anchor, focus), b = std::max(anchor, focus);
+    collect();
+    bool valid = true;
+    for (int i = a; valid && i <= b; ++i) {
+        auto const& old = texts[flat[i].text];
+        valid = std::any_of(s_texts.begin(), s_texts.end(), [&](TextItem const& t) {
+            return t.str == old.str && t.box.equals(old.box);
+        });
+    }
+    s_texts = std::move(texts);
+    s_flat = std::move(flat);
+    s_anchor = anchor;
+    s_focus = focus;
+    return valid;
+}
+
 void copySelection() {
     auto str = selectedString();
     if (str.empty()) return;
     bool ok = geode::utils::clipboard::write(str);
+    if (ok && option("show-copied-flash")) {
+        s_flash.clear();
+        int a = std::min(s_anchor, s_focus), b = std::max(s_anchor, s_focus);
+        for (int i = a; i <= b; ++i)
+            s_flash.push_back(s_texts[s_flat[i].text].glyphs[s_flat[i].glyph].rect);
+        s_flashTime = 0.5f;
+    }
     clearSelection();
-    Notification::create(ok ? "Copied!" : "Copy failed",
-        ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
+    if (option("show-notification"))
+        Notification::create(ok ? "Copied!" : "Copy failed",
+            ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
 }
 
 void rect(CCDrawNode* draw, CCRect const& r, ccColor4F color) {
@@ -275,20 +329,21 @@ void redraw() {
     draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
     s_overlay->addChild(draw);
 
-    if (s_hover && s_anchor < 0) rect(draw, s_hoverRect, {0.55f, 0.8f, 1.f, 0.25f});   // light blue
+    for (auto const& r : s_flash) rect(draw, r, color("copied-color"));
+    if (s_hover && s_anchor < 0 && option("show-hover")) rect(draw, s_hoverRect, color("hover-color"));
     if (s_anchor < 0 || s_focus < 0) return;
 
     CCRect bounds;
     int a = std::min(s_anchor, s_focus), b = std::max(s_anchor, s_focus);
     for (int i = a; i <= b; ++i) {
         auto const& r = s_texts[s_flat[i].text].glyphs[s_flat[i].glyph].rect;
-        rect(draw, r, {0.1f, 0.4f, 1.f, 0.45f});                                        // strong blue
+        if (option("show-highlight")) rect(draw, r, color("highlight-color"));
         if (i == a) bounds = r;
         float x = std::min(bounds.getMinX(), r.getMinX()), y = std::min(bounds.getMinY(), r.getMinY());
         float X = std::max(bounds.getMaxX(), r.getMaxX()), Y = std::max(bounds.getMaxY(), r.getMaxY());
         bounds = CCRect(x, y, X - x, Y - y);
     }
-    if (!s_showButton) return;
+    if (!s_showButton || !option("show-copy-button")) return;
 
     auto win = CCDirector::get()->getWinSize();
     float w = 60.f, h = 24.f;
@@ -296,9 +351,10 @@ void redraw() {
     float y = bounds.getMinY() - h - 4.f;
     if (y < 2.f) y = std::min(bounds.getMaxY() + 4.f, win.height - h - 2.f);
     s_buttonRect = CCRect(x, y, w, h);
-    rect(draw, s_buttonRect, {0.08f, 0.08f, 0.12f, 0.95f});
+    rect(draw, s_buttonRect, color("button-color"));
     auto label = CCLabelBMFont::create("Copy", "bigFont.fnt");
     label->setScale(0.45f);
+    label->setColor(Mod::get()->getSettingValue<ccColor3B>("button-text-color"));
     label->setPosition(ccp(x + w / 2, y + h / 2));
     s_overlay->addChild(label);
 }
@@ -331,8 +387,10 @@ bool handle(CCTouch* touch, unsigned int type) {
     auto p = touch->getLocation();
 
     if (type == CCTOUCHBEGAN) {
+        // a new touch with the same id means the old one never ended
+        if (s_touch && s_touch->getID() == touch->getID()) endGesture();
         if (s_touch || !enabled() || inGameplay()) return false;
-        if (s_showButton && s_buttonRect.containsPoint(p)) {
+        if (s_showButton && option("show-copy-button") && s_buttonRect.containsPoint(p)) {
             copySelection();
             s_state = Mode::Button;
         }
@@ -372,9 +430,13 @@ bool handle(CCTouch* touch, unsigned int type) {
             s_focus = nearest(p);
             s_dirty = true;
         }
+        if (type == CCTOUCHENDED) {
+            // with the button hidden, releasing is the only way to copy on mobile
+            if (option("copy-on-release") || !option("show-copy-button")) copySelection();
 #ifndef GEODE_IS_WINDOWS
-        if (done) { s_showButton = true; s_dirty = true; }
+            else { s_showButton = true; s_dirty = true; }
 #endif
+        }
     }
     if (done) endGesture();
     return true;
@@ -393,7 +455,12 @@ void updateDesktop(float dt) {
 
     if (copy && !wasCopy && s_anchor >= 0) copySelection();
     if (right && !wasRight && s_state == Mode::Idle) {
-        if (s_anchor < 0) {
+        bool inside = false;
+        if (s_anchor >= 0)
+            for (int i = std::min(s_anchor, s_focus); i <= std::max(s_anchor, s_focus); ++i)
+                inside = inside || s_texts[s_flat[i].text].glyphs[s_flat[i].glyph].rect.containsPoint(mouse);
+        if (!inside) {
+            clearSelection();
             collect();
             if (int hit = textAt(mouse); hit >= 0) selectWholeText(hit);
         }
@@ -423,10 +490,22 @@ void tick(float dt) {
     if (scene != s_scene) {
         s_scene = scene;
         s_hover = false;
+        s_flash.clear();
+        if (s_state == Mode::Pending) endGesture();
         clearSelection();
     }
+    if (s_flashTime > 0.f && (s_flashTime -= dt) <= 0.f) {
+        s_flash.clear();
+        s_dirty = true;
+    }
+    s_checkTimer += dt;
+    if (s_checkTimer >= 0.1f) {
+        s_checkTimer = 0.f;
+        if (s_state == Mode::Idle && s_anchor >= 0 && !selectionStillValid()) clearSelection();
+    }
     if (!enabled() || inGameplay()) {
-        if (s_anchor >= 0 || s_hover) {
+        if (s_anchor >= 0 || s_hover || !s_flash.empty()) {
+            s_flash.clear();
             s_hover = false;
             clearSelection();
             redraw();

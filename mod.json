@@ -1,17 +1,120 @@
 {
     "geode": "6.1.0",
-    "gd": { "win": "2.2091", "android": "2.2091" },
+    "gd": {
+        "win": "2.2091",
+        "android": "2.2091"
+    },
     "version": "v1.0.0",
     "id": "moz.icopytext",
     "name": "I Copy Text",
     "developer": "MOZ",
-    "description": "Select and copy any text in the game.",
+    "description": "Copy any text, as far as you drag, from anywhere in Geometry Dash.",
     "settings": {
         "enabled": {
             "type": "bool",
             "name": "Enable I Copy Text",
             "description": "Turn text selection and copying on or off.",
             "default": true
+        },
+        "title-look": {
+            "type": "title",
+            "name": "Selection"
+        },
+        "show-highlight": {
+            "type": "bool",
+            "name": "Show Highlight",
+            "description": "Draw a color over the text you select.",
+            "default": true
+        },
+        "highlight-color": {
+            "type": "rgba",
+            "name": "Highlight Color",
+            "default": [
+                26,
+                102,
+                255,
+                115
+            ]
+        },
+        "show-hover": {
+            "type": "bool",
+            "name": "Show Hover (PC)",
+            "description": "Draw a color over the text under the mouse.",
+            "default": true
+        },
+        "hover-color": {
+            "type": "rgba",
+            "name": "Hover Color",
+            "default": [
+                140,
+                204,
+                255,
+                64
+            ]
+        },
+        "title-copy": {
+            "type": "title",
+            "name": "Copying"
+        },
+        "copy-on-release": {
+            "type": "bool",
+            "name": "Copy On Release",
+            "description": "Copy as soon as you release after dragging.",
+            "default": false
+        },
+        "show-copied-flash": {
+            "type": "bool",
+            "name": "Show Copied Flash",
+            "description": "Flash the copied text in another color.",
+            "default": true
+        },
+        "copied-color": {
+            "type": "rgba",
+            "name": "Copied Color",
+            "default": [
+                60,
+                230,
+                120,
+                130
+            ]
+        },
+        "show-notification": {
+            "type": "bool",
+            "name": "Show Notification",
+            "description": "Show a message after copying.",
+            "default": true
+        },
+        "title-button": {
+            "type": "title",
+            "name": "Copy Button"
+        },
+        "show-copy-button": {
+            "type": "bool",
+            "name": "Show Copy Button",
+            "description": "When off, releasing a selection copies it.",
+            "default": true
+        },
+        "button-color": {
+            "type": "rgba",
+            "name": "Button Color",
+            "default": [
+                20,
+                20,
+                31,
+                242
+            ]
+        },
+        "button-text-color": {
+            "type": "rgb",
+            "name": "Button Text Color",
+            "default": [
+                255,
+                255,
+                255
+            ]
         }
+    },
+    "links": {
+        "source": "https://github.com/VisualC5x/I-COPY-TEXT"
     }
 }

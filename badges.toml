@@ -1,0 +1,4 @@
+name = "I Copy Text"
+version = "v1.0.0"
+gd = "2.2074 | 2.2081 | 2.2091"
+platforms = "Windows | Android64"

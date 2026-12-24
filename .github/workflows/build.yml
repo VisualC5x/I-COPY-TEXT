@@ -1,0 +1,69 @@
+name: Build and Release
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        gd: ["2.2074", "2.2081", "2.2091"]
+        target: [Win64, Android64]
+        include:
+          - { gd: "2.2074", sdk: "4.10.2", bindings: "7de6aaa3fa1c4e22c55a502b8b4a41c314f29f2c" }
+          - { gd: "2.2081", sdk: "5.11.2", bindings: "0b4842445cc4700a7fb57f69710043dd1d08f1aa" }
+          - { gd: "2.2091", sdk: "6.1.0", bindings: "" }
+    runs-on: ${{ matrix.target == 'Win64' && 'windows-latest' || 'ubuntu-latest' }}
+    name: GD ${{ matrix.gd }} ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set game version
+        shell: bash
+        run: |
+          jq --arg gd "${{ matrix.gd }}" --arg sdk "${{ matrix.sdk }}" \
+            '.geode=$sdk | .gd={win:$gd, android:$gd}' mod.json > mod.tmp
+          mv mod.tmp mod.json
+      - uses: geode-sdk/build-geode-mod@main
+        id: build
+        with:
+          sdk: v${{ matrix.sdk }}
+          bindings-ref: ${{ matrix.bindings }}
+          target: ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.gd }}-${{ matrix.target }}
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Merge PC + Android and publish
+        run: |
+          gh release download --repo geode-sdk/cli --pattern '*-linux.zip' --output cli.zip
+          unzip -q cli.zip -d cli && chmod +x cli/geode
+          mkdir out
+          for gd in 2.2074 2.2081 2.2091; do
+            win=$(ls parts/$gd-Win64/*.geode)
+            cli/geode package merge "$win" $(ls parts/$gd-Android64/*.geode)
+            cp "$win" "out/moz.icopytext-GD$gd.geode"
+          done
+          tag=$(jq -r .version mod.json)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/*.geode --clobber
+            gh release edit "$tag" --notes-file changelog.md
+          else
+            gh release create "$tag" out/*.geode --target "$GITHUB_SHA" \
+              --title "I Copy Text $tag" --notes-file changelog.md
+          fi

@@ -1,0 +1,17 @@
+{
+    "geode": "6.1.0",
+    "gd": { "win": "2.2091", "android": "2.2091" },
+    "version": "v1.0.0",
+    "id": "moz.icopytext",
+    "name": "I Copy Text",
+    "developer": "MOZ",
+    "description": "Select and copy any text in the game.",
+    "settings": {
+        "enabled": {
+            "type": "bool",
+            "name": "Enable I Copy Text",
+            "description": "Turn text selection and copying on or off.",
+            "default": true
+        }
+    }
+}

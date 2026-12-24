@@ -31,3 +31,6 @@ Every word in Geometry Dash is now yours. Level names, comments, descriptions, u
 
 ## Make it yours
 Change the highlight, hover, copied flash and button colors, or turn any of them off in the mod settings.
+
+## Build
+Push to `main`. GitHub Actions builds every version and publishes a release.

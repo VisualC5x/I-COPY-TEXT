@@ -9,10 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gd: ["2.2074", "2.2081", "2.2091"]
+        gd: ["2.2081", "2.2091"]
         target: [Win64, Android64]
         include:
-          - { gd: "2.2074", sdk: "4.10.2", bindings: "7de6aaa3fa1c4e22c55a502b8b4a41c314f29f2c" }
           - { gd: "2.2081", sdk: "5.11.2", bindings: "0b4842445cc4700a7fb57f69710043dd1d08f1aa" }
           - { gd: "2.2091", sdk: "6.1.0", bindings: "" }
     runs-on: ${{ matrix.target == 'Win64' && 'windows-latest' || 'ubuntu-latest' }}
@@ -25,26 +24,15 @@ jobs:
           jq --arg gd "${{ matrix.gd }}" --arg sdk "${{ matrix.sdk }}" \
             '.geode=$sdk | .gd={win:$gd, android:$gd}' mod.json > mod.tmp
           mv mod.tmp mod.json
-      - name: Fix bindings (2.2074 Win64)
-        if: matrix.gd == '2.2074' && matrix.target == 'Win64'
-        shell: bash
-        run: |
-          dir="$(cygpath -m "$RUNNER_TEMP")/bindings-fixed"
-          git clone -q https://github.com/geode-sdk/bindings "$dir"
-          git -C "$dir" checkout -q ${{ matrix.bindings }}
-          python .github/scripts/patch_bindings.py "$dir"
-          echo "BINDINGS_ARG=-DGEODE_BINDINGS_REPO_PATH=$dir" >> "$GITHUB_ENV"
       - uses: geode-sdk/build-geode-mod@main
         id: build
         with:
           sdk: v${{ matrix.sdk }}
-          # The action exports GEODE_BINDINGS_REPO_PATH when bindings-ref is set, and
-          # the SDK prefers that over -D. Keep it empty when using patched bindings.
-          bindings-ref: ${{ env.BINDINGS_ARG == '' && matrix.bindings || '' }}
+          bindings-ref: ${{ matrix.bindings }}
           target: ${{ matrix.target }}
           # Build Codegen from the pinned bindings. The prebuilt download is always
           # the newest one and breaks older SDKs (Codegen.hpp not found).
-          configure-args: -DSKIP_BUILDING_CODEGEN=OFF ${{ env.BINDINGS_ARG }}
+          configure-args: -DSKIP_BUILDING_CODEGEN=OFF
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.gd }}-${{ matrix.target }}
@@ -68,7 +56,7 @@ jobs:
           gh release download --repo geode-sdk/cli --pattern '*-linux.zip' --output cli.zip
           unzip -q cli.zip -d cli && chmod +x cli/geode
           mkdir out
-          for gd in 2.2074 2.2081 2.2091; do
+          for gd in 2.2081 2.2091; do
             win=$(ls parts/$gd-Win64/*.geode)
             cli/geode package merge "$win" $(ls parts/$gd-Android64/*.geode)
             cp "$win" "out/moz.icopytext-GD$gd.geode"

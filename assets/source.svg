@@ -1,0 +1,4 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' width='200' height='60' font-family='Arial Black,Segoe UI,Arial,sans-serif' font-weight='900'>
+<rect x='4' y='12' width='192' height='44' rx='12' fill='#2c2d99'/><g><animateTransform attributeName='transform' type='translate' values='0 0;0 4;0 0' dur='2.4s' repeatCount='indefinite'/>
+<rect x='4' y='3' width='192' height='44' rx='12' fill='#5b5cff'/><rect x='12' y='7' width='176' height='14' rx='7' fill='#fff' fill-opacity='.22'/>
+<text x='100' y='31' font-size='16' fill='#fff' text-anchor='middle'>SOURCE CODE</text></g></svg>

@@ -25,6 +25,15 @@ jobs:
           jq --arg gd "${{ matrix.gd }}" --arg sdk "${{ matrix.sdk }}" \
             '.geode=$sdk | .gd={win:$gd, android:$gd}' mod.json > mod.tmp
           mv mod.tmp mod.json
+      - name: Fix bindings (2.2074 Win64)
+        if: matrix.gd == '2.2074' && matrix.target == 'Win64'
+        shell: bash
+        run: |
+          dir="$(cygpath -m "$RUNNER_TEMP")/bindings-fixed"
+          git clone -q https://github.com/geode-sdk/bindings "$dir"
+          git -C "$dir" checkout -q ${{ matrix.bindings }}
+          python .github/scripts/patch_bindings.py "$dir"
+          echo "BINDINGS_ARG=-DGEODE_BINDINGS_REPO_PATH=$dir" >> "$GITHUB_ENV"
       - uses: geode-sdk/build-geode-mod@main
         id: build
         with:
@@ -33,7 +42,7 @@ jobs:
           target: ${{ matrix.target }}
           # Build Codegen from the pinned bindings. The prebuilt download is always
           # the newest one and breaks older SDKs (Codegen.hpp not found).
-          configure-args: -DSKIP_BUILDING_CODEGEN=OFF
+          configure-args: -DSKIP_BUILDING_CODEGEN=OFF ${{ env.BINDINGS_ARG }}
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.gd }}-${{ matrix.target }}

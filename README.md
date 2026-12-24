@@ -24,6 +24,12 @@
 </div>
 
 Every word in Geometry Dash is now yours. Level names, comments, descriptions, usernames, IDs: sweep across as much as you like and it lands on your clipboard, exactly as written.
+
+## How to use
+- **PC:** drag across text, then press `Ctrl+C`, or right-click and press **Copy**.
+- **Android:** hold on text, drag to stretch the selection, then tap **Copy**.
+
+## Make it yours
 Change the highlight, hover, copied flash and button colors, or turn any of them off in the mod settings.
 
 ## Build

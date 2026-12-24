@@ -16,6 +16,16 @@
             "description": "Turn text selection and copying on or off.",
             "default": true
         },
+        "toggle-key": {
+            "type": "keybind",
+            "name": "On/Off Key (PC)",
+            "description": "Turns the whole mod on or off. Any key, with Ctrl, Alt or Shift.",
+            "default": "Ctrl+Shift+X",
+            "category": "universal",
+            "platforms": [
+                "win"
+            ]
+        },
         "title-look": {
             "type": "title",
             "name": "Selection"
@@ -33,7 +43,7 @@
                 26,
                 102,
                 255,
-                115
+                65
             ]
         },
         "show-hover": {
@@ -49,7 +59,7 @@
                 140,
                 204,
                 255,
-                64
+                35
             ]
         },
         "title-copy": {
@@ -60,7 +70,7 @@
             "type": "bool",
             "name": "Copy On Release",
             "description": "Copy as soon as you release after dragging.",
-            "default": false
+            "default": true
         },
         "show-copied-flash": {
             "type": "bool",

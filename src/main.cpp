@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/CCTouchDispatcher.hpp>
+#include <Geode/loader/SettingV3.hpp>
 #if __has_include(<Geode/ui/Label.hpp>)
     #include <Geode/ui/Label.hpp>
     #define ICT_HAS_GEODE_LABEL
@@ -301,12 +302,21 @@ void copySelection() {
             ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
 }
 
-void rect(CCDrawNode* draw, CCRect const& r, ccColor4F color) {
-    CCPoint v[4] = {
-        ccp(r.getMinX(), r.getMinY()), ccp(r.getMaxX(), r.getMinY()),
-        ccp(r.getMaxX(), r.getMaxY()), ccp(r.getMinX(), r.getMaxY())
-    };
-    draw->drawPolygon(v, 4, color, 0.f, color);
+// a plain layer: no outline, no antialiased edge
+void rect(CCNode* parent, CCRect const& r, ccColor4F color) {
+    auto byte = [](float v) { return static_cast<GLubyte>(v * 255.f + 0.5f); };
+    auto layer = CCLayerColor::create(
+        ccc4(byte(color.r), byte(color.g), byte(color.b), byte(color.a)), r.size.width, r.size.height);
+    layer->ignoreAnchorPointForPosition(false);
+    layer->setAnchorPoint(ccp(0.f, 0.f));
+    layer->setPosition(r.origin);
+    parent->addChild(layer);
+}
+
+CCRect join(CCRect const& a, CCRect const& b) {
+    float x = std::min(a.getMinX(), b.getMinX()), y = std::min(a.getMinY(), b.getMinY());
+    float X = std::max(a.getMaxX(), b.getMaxX()), Y = std::max(a.getMaxY(), b.getMaxY());
+    return CCRect(x, y, X - x, Y - y);
 }
 
 void redraw() {
@@ -325,24 +335,24 @@ void redraw() {
     s_dirty = false;
     s_overlay->removeAllChildren();
 
-    auto draw = CCDrawNode::create();
-    draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
-    s_overlay->addChild(draw);
-
-    for (auto const& r : s_flash) rect(draw, r, color("copied-color"));
-    if (s_hover && s_anchor < 0 && option("show-hover")) rect(draw, s_hoverRect, color("hover-color"));
+    for (auto const& r : s_flash) rect(s_overlay, r, color("copied-color"));
+    if (s_hover && s_anchor < 0 && option("show-hover")) rect(s_overlay, s_hoverRect, color("hover-color"));
     if (s_anchor < 0 || s_focus < 0) return;
 
-    CCRect bounds;
     int a = std::min(s_anchor, s_focus), b = std::max(s_anchor, s_focus);
+    // one box per text line, so neighbouring letters never overlap into darker seams
+    std::vector<CCRect> boxes;
+    CCRect bounds;
     for (int i = a; i <= b; ++i) {
         auto const& r = s_texts[s_flat[i].text].glyphs[s_flat[i].glyph].rect;
-        if (option("show-highlight")) rect(draw, r, color("highlight-color"));
-        if (i == a) bounds = r;
-        float x = std::min(bounds.getMinX(), r.getMinX()), y = std::min(bounds.getMinY(), r.getMinY());
-        float X = std::max(bounds.getMaxX(), r.getMaxX()), Y = std::max(bounds.getMaxY(), r.getMaxY());
-        bounds = CCRect(x, y, X - x, Y - y);
+        bool sameRow = i > a && s_flat[i - 1].text == s_flat[i].text &&
+            std::abs(boxes.back().getMidY() - r.getMidY()) < r.size.height * 0.5f;
+        if (sameRow) boxes.back() = join(boxes.back(), r);
+        else boxes.push_back(r);
+        bounds = i == a ? r : join(bounds, r);
     }
+    if (option("show-highlight"))
+        for (auto const& r : boxes) rect(s_overlay, r, color("highlight-color"));
     if (!s_showButton || !option("show-copy-button")) return;
 
     auto win = CCDirector::get()->getWinSize();
@@ -351,7 +361,7 @@ void redraw() {
     float y = bounds.getMinY() - h - 4.f;
     if (y < 2.f) y = std::min(bounds.getMaxY() + 4.f, win.height - h - 2.f);
     s_buttonRect = CCRect(x, y, w, h);
-    rect(draw, s_buttonRect, color("button-color"));
+    rect(s_overlay, s_buttonRect, color("button-color"));
     auto label = CCLabelBMFont::create("Copy", "bigFont.fnt");
     label->setScale(0.45f);
     label->setColor(Mod::get()->getSettingValue<ccColor3B>("button-text-color"));
@@ -431,9 +441,11 @@ bool handle(CCTouch* touch, unsigned int type) {
             s_dirty = true;
         }
         if (type == CCTOUCHENDED) {
+#ifdef GEODE_IS_WINDOWS
+            if (option("copy-on-release")) copySelection();
+#else
             // with the button hidden, releasing is the only way to copy on mobile
             if (option("copy-on-release") || !option("show-copy-button")) copySelection();
-#ifndef GEODE_IS_WINDOWS
             else { s_showButton = true; s_dirty = true; }
 #endif
         }
@@ -523,6 +535,17 @@ void tick(float dt) {
 }
 
 } // namespace
+
+#ifdef GEODE_IS_WINDOWS
+$on_mod(Loaded) {
+    listenForKeybindSettingPresses("toggle-key", [](Keybind const&, bool down, bool repeat, double) {
+        if (!down || repeat) return;
+        bool on = !enabled();
+        Mod::get()->setSettingValue<bool>("enabled", on);
+        Notification::create(on ? "I Copy Text: ON" : "I Copy Text: OFF", NotificationIcon::Info)->show();
+    });
+}
+#endif
 
 class $modify(CCScheduler) {
     void update(float dt) {

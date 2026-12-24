@@ -38,7 +38,9 @@ jobs:
         id: build
         with:
           sdk: v${{ matrix.sdk }}
-          bindings-ref: ${{ matrix.bindings }}
+          # The action exports GEODE_BINDINGS_REPO_PATH when bindings-ref is set, and
+          # the SDK prefers that over -D. Keep it empty when using patched bindings.
+          bindings-ref: ${{ env.BINDINGS_ARG == '' && matrix.bindings || '' }}
           target: ${{ matrix.target }}
           # Build Codegen from the pinned bindings. The prebuilt download is always
           # the newest one and breaks older SDKs (Codegen.hpp not found).

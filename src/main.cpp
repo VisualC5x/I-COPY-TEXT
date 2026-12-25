@@ -132,7 +132,7 @@ void addText(CCNode* node) {
     else if (gl) readGeodeLabel(gl, t);
 #endif
     else if (ttf) {
-        // TTF labels have no per-letter nodes: split the width evenly
+       
         auto cp = codepoints(t.str);
         float w = size.width / std::max<size_t>(1, cp.size() - 1);
         for (size_t i = 0; i + 1 < cp.size(); ++i)
@@ -284,7 +284,7 @@ bool selectionStillValid() {
     s_focus = focus;
     return valid;
 }
-
+     //COPY VISUAL ; 
 void copySelection() {
     auto str = selectedString();
     if (str.empty()) return;

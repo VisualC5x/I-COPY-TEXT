@@ -30,8 +30,8 @@ jobs:
           sdk: v${{ matrix.sdk }}
           bindings-ref: ${{ matrix.bindings }}
           target: ${{ matrix.target }}
-          # Build Codegen from the pinned bindings. The prebuilt download is always
-          # the newest one and breaks older SDKs (Codegen.hpp not found).
+          
+          # CODGEN 
           configure-args: -DSKIP_BUILDING_CODEGEN=OFF
       - uses: actions/upload-artifact@v4
         with:

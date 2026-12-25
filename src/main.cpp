@@ -23,7 +23,7 @@ enum class Mode { Idle, Pending, Selecting, Button };
 
 Mode s_state = Mode::Idle;
 std::vector<TextItem> s_texts;
-std::vector<Ref2> s_flat;          // glyphs in reading order
+std::vector<Ref2> s_flat; 
 int s_anchor = -1, s_focus = -1;
 bool s_showButton = false, s_dirty = true, s_cancelling = false, s_hover = false;
 CCRect s_buttonRect, s_hoverRect;
@@ -61,7 +61,7 @@ CCRect toWorld(CCNode* node, CCRect const& r) {
     return CCRect(std::min(a.x, b.x), std::min(a.y, b.y), std::abs(b.x - a.x), std::abs(b.y - a.y));
 }
 
-// byte offset where each UTF-8 codepoint starts, plus the end of the string
+
 std::vector<size_t> codepoints(std::string const& s) {
     std::vector<size_t> out;
     for (size_t i = 0; i < s.size(); ++i)
@@ -72,7 +72,7 @@ std::vector<size_t> codepoints(std::string const& s) {
 
 void readBMFont(CCLabelBMFont* label, TextItem& t) {
     auto cp = codepoints(t.str);
-    // child tags are UTF-16 indices
+ 
     std::vector<std::pair<size_t, size_t>> units;
     for (size_t i = 0; i + 1 < cp.size(); ++i) {
         units.push_back({cp[i], cp[i + 1]});
@@ -138,7 +138,7 @@ void addText(CCNode* node) {
         for (size_t i = 0; i + 1 < cp.size(); ++i)
             t.glyphs.push_back({toWorld(node, CCRect(i * w, 0.f, w, size.height)), cp[i], cp[i + 1]});
     }
-    // fallback: the whole label is one selectable piece
+    
     if (t.glyphs.empty()) t.glyphs.push_back({t.box, 0, t.str.size()});
     s_texts.push_back(std::move(t));
 }
@@ -174,7 +174,7 @@ void collect() {
     auto children = scene->getChildren();
     if (!children) return;
 
-    // ignore everything hidden behind the topmost popup
+    
     unsigned int first = 0;
     for (unsigned int i = 0; i < children->count(); ++i) {
         auto c = static_cast<CCNode*>(children->objectAtIndex(i));
@@ -183,7 +183,7 @@ void collect() {
     for (unsigned int i = first; i < children->count(); ++i)
         walk(static_cast<CCNode*>(children->objectAtIndex(i)));
 
-    // reading order: top to bottom, then left to right
+    
     std::stable_sort(s_texts.begin(), s_texts.end(), [](TextItem const& a, TextItem const& b) {
         return a.box.getMidY() > b.box.getMidY();
     });
@@ -248,7 +248,7 @@ std::string selectedString() {
             auto const& prev = s_flat[i - 1];
             if (prev.text == cur.text) {
                 auto end = t.glyphs[prev.glyph].end;
-                if (g.begin > end) out += t.str.substr(end, g.begin - end);  // spaces, new lines
+                if (g.begin > end) out += t.str.substr(end, g.begin - end);  
             }
             else if (prev.line != cur.line) out += '\n';
             else out += ' ';
@@ -264,7 +264,7 @@ void clearSelection() {
     s_dirty = true;
 }
 
-// false when the selected text moved, changed or disappeared (scroll, closed popup)
+
 bool selectionStillValid() {
     auto texts = s_texts;
     auto flat = s_flat;
@@ -302,7 +302,7 @@ void copySelection() {
             ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
 }
 
-// a plain layer: no outline, no antialiased edge
+
 void rect(CCNode* parent, CCRect const& r, ccColor4F color) {
     auto byte = [](float v) { return static_cast<GLubyte>(v * 255.f + 0.5f); };
     auto layer = CCLayerColor::create(
@@ -340,7 +340,7 @@ void redraw() {
     if (s_anchor < 0 || s_focus < 0) return;
 
     int a = std::min(s_anchor, s_focus), b = std::max(s_anchor, s_focus);
-    // one box per text line, so neighbouring letters never overlap into darker seams
+    
     std::vector<CCRect> boxes;
     CCRect bounds;
     for (int i = a; i <= b; ++i) {
@@ -369,7 +369,7 @@ void redraw() {
     s_overlay->addChild(label);
 }
 
-// Stop the game from treating this touch as a button press or scroll
+
 void takeOver(CCPoint p, bool whole) {
     s_cancelling = true;
     auto set = CCSet::create();
@@ -397,7 +397,7 @@ bool handle(CCTouch* touch, unsigned int type) {
     auto p = touch->getLocation();
 
     if (type == CCTOUCHBEGAN) {
-        // a new touch with the same id means the old one never ended
+        
         if (s_touch && s_touch->getID() == touch->getID()) endGesture();
         if (s_touch || !enabled() || inGameplay()) return false;
         if (s_showButton && option("show-copy-button") && s_buttonRect.containsPoint(p)) {
@@ -427,9 +427,9 @@ bool handle(CCTouch* touch, unsigned int type) {
         float dx = std::abs(p.x - s_start.x), dy = std::abs(p.y - s_start.y);
 #ifdef GEODE_IS_WINDOWS
         if (dx > 4.f && dx > dy) { takeOver(p, false); return true; }
-        if (dy > 8.f) endGesture();   // vertical drag = scrolling
+        if (dy > 8.f) endGesture();   // scrolling :)
 #else
-        if (dx > 10.f || dy > 10.f) endGesture();   // swipe = scrolling
+        if (dx > 10.f || dy > 10.f) endGesture();   
 #endif
         return false;
     }
@@ -444,7 +444,7 @@ bool handle(CCTouch* touch, unsigned int type) {
 #ifdef GEODE_IS_WINDOWS
             if (option("copy-on-release")) copySelection();
 #else
-            // with the button hidden, releasing is the only way to copy on mobile
+          
             if (option("copy-on-release") || !option("show-copy-button")) copySelection();
             else { s_showButton = true; s_dirty = true; }
 #endif
@@ -481,7 +481,7 @@ void updateDesktop(float dt) {
     wasCopy = copy;
     wasRight = right;
 
-    // hover highlight (never re-collect while a selection is on screen)
+    
     s_hoverTimer += dt;
     if (s_hoverTimer >= 0.05f && s_state == Mode::Idle && s_anchor < 0) {
         s_hoverTimer = 0.f;
@@ -534,7 +534,7 @@ void tick(float dt) {
     redraw();
 }
 
-} // namespace
+} 
 
 #ifdef GEODE_IS_WINDOWS
 $on_mod(Loaded) {
@@ -568,4 +568,4 @@ class $modify(CCTouchDispatcher) {
         if (!consumed) CCTouchDispatcher::touches(set, event, type);
         else if (rest->count()) CCTouchDispatcher::touches(rest, event, type);
     }
-};
+}; //HI :) IM VISUALC5x (10% HELPED BY AI) 
